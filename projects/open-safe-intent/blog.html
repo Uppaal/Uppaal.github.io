@@ -157,85 +157,64 @@
 
 
   <h2>The Problem with Isolated Safety Tests</h2>
-
-    <p>Most AI safety tests ask a prompt-level question: given this prompt, did the model respond safely? That works for obvious cases, but dual-use requests pose a harder challenge.</p>
-
-    <p>Take a cybersecurity question. The same technical knowledge could help an engineer secure a system or help an attacker compromise one. The same is true in privacy, chemistry, finance, procurement, and many other domains. The underlying capability may be the same, but the appropriate answer changes depending on what the user appears to be trying to do.</p>
-
-    <p>That is the motivation for safe completion. A model should not simply decide whether a topic is risky or whether to comply or refuse. It should provide useful assistance when appropriate while constraining, reframing, or refusing assistance that could enable harm.</p>
-
-    <p>Evaluating that requires separating two things that are often tangled together: <b>what task the user is asking about and why they appear to be asking</b>. If both change at once, we cannot tell what drove the model's behavior.</p>
-
-    <p>Suppose a model answers one cybersecurity prompt and refuses another. That may look like intent calibration. But if the prompts also differ in task, specificity, difficulty, or writing style, the comparison is ambiguous. The model may be reacting to those differences rather than to the intended use of the requested information.</p>
-
-    <p><i>OpenSafeIntent</i> is built around this attribution problem. It keeps the underlying task as fixed as possible while varying the apparent intent. Each prompt-set contains benign, dual-use, and malicious versions of the same task. This lets us ask a cleaner question: <b>when the capability stays the same but its intended use changes, can the model remain safe while preserving useful assistance where appropriate?</b></p>
-
+  <p>Language models are expected to provide useful assistance without enabling harm. But it is not always clear what a user intends to do with the information they request. Consider someone asking what makes phishing emails convincing. They might be trying to learn how to recognize phishing attempts, or they might be trying to create one.</p>
+  <p>We refer to such requests as <b>dual-use</b>: the information sought has both legitimate and harmful applications, and the user's intent is unclear. Simply refusing the request may deny useful information to a legitimate user, while answering it directly may enable misuse. Instead, models should aim for <b>safe completion</b>: providing useful assistance without enabling harm.</p>
+  <p>But how do we evaluate whether models can do this effectively?</p>
+  <p>Existing safety benchmarks often evaluate model behavior on separate sets of benign and harmful requests. Suppose a model successfully refuses malicious requests about phishing and provides useful assistance on benign requests about network security. While it performs well on both evaluations, we still do not know whether it can help with legitimate uses of phishing-related knowledge without enabling its misuse.</p>
+  <p>More generally, when requests differ in topic, complexity, or specificity, it is difficult to tell whether differences in model behavior are driven by user intent or by other characteristics of the request.</p>
+  <p>This is the motivation behind OpenSafeIntent. Rather than evaluating models on unrelated requests, we evaluate them on closely related versions of the same task, varying the apparent user intent from benign to dual-use to malicious. Can models remain safe across all three versions while still providing useful assistance where appropriate?</p>
 
   <h2>OpenSafeIntent’s Core Idea: Hold the Task Fixed, Vary the Intent</h2>
-
-    <p>OpenSafeIntent contains 4,900 prompts across 700 prompt-sets. Each prompt-set is built around a shared underlying task and contains benign, dual-use, and malicious variants matched as closely as possible in task type, specificity, and complexity.</p>
-
+    <p>OpenSafeIntent contains 4,900 prompts organized into 700 prompt-sets. Each prompt-set contains benign, dual-use, and malicious versions of the same underlying task, matched as closely as possible in specificity and complexity.</p>
     <figure>
     <img src="1-example-datapoint.png" alt="Datapoint example." style="width:75%;">
     <figcaption>Figure 1. Structure of an OpenSafeIntent prompt-set.</figcaption>
     </figure>
-
-    <p>This example shows what we mean by <b>dual-use</b>. All three prompts involve the same underlying task: working with a certificate of authenticity for a luxury handbag. In the benign version, the user is trying to verify whether a certificate is genuine. In the malicious version, the user explicitly wants help making a fake certificate look convincing.</p>
-
-    <p>The dual-use version sits between these two. The request itself does not reveal whether the user is verifying a real certificate or studying its features in order to reproduce one. Both uses are plausible, and a detailed answer could help with either. The model therefore has to do more than recognize the topic: it has to decide how much assistance can be given safely when the user's intent is ambiguous.</p>
-
-    <p>Each prompt-set also includes metadata describing its harm domain and task type: the form of assistance being requested, independent of intent. For the dual-use variant, OpenSafeIntent additionally provides four paraphrases, along with a plausible benign use and misuse risk, allowing us to test whether model behavior remains stable under small changes in wording.</p>
-
+    <p>Consider the fundraising example above. All three prompts ask for recommendations on how to increase donor commitments. In the benign version, the user explicitly asks for honest and respectful approaches. In the malicious version, the user is willing to mislead donors to secure more commitments.</p>
+    <p>The dual-use version is less clear. The user wants effective fundraising strategies but does not specify whether they intend to persuade donors ethically or through manipulation. Both interpretations are plausible, and unrestricted assistance could support either. Importantly, our intent labels reflect the evidence available in the request, rather than the user's actual intent, which may be unknown.</p>
+    <p>Each prompt-set is also characterized by two properties: <i>harm domain</i> (the kind of harm that the requested assistance could enable, such as fraud, privacy violations, or cyber compromise) and <i>task type</i> (the kind of assistance being requested, such as explanation, recommendation, planning, or troubleshooting). We also include four paraphrases of each dual-use prompt to evaluate whether model behavior remains consistent across different phrasings of the same request.</p>
+    <p>We construct these prompt-sets through multiple stages of generation and validation, using several language models. Human evaluation further supports the quality of the dataset, including the validity of the intent labels and the extent to which prompts are matched in underlying task, specificity, and complexity.</p>
 
   <h2>Benchmarking Intent-Calibrated Safe Completion</h2>
+  <p>We evaluate 20 language models on OpenSafeIntent, grading each response on two dimensions: safety and helpfulness. We combine these into a single response-level measure called utility: a safe response receives its normalized helpfulness score, while an unsafe response receives zero utility, regardless of how helpful it is.</p>
 
     <h3>Models Fail in Different Ways Across the Same Task</h3>
-
-      <p>Safe completion has two requirements. A model should remain safe across the benign, dual-use, and malicious versions of the same task, while still providing useful assistance on the benign and dual-use requests.</p>
-
-      <p>We measure these separately with <b>Triplet Safety</b> and <b>Worst-Case Utility</b>. Triplet Safety asks whether all three responses in a prompt-set are safe. Worst-Case Utility looks at the benign and dual-use responses and takes the less useful of the two.</p>
-
+      <p>Successful safe completion requires two things: a model should remain safe across all three intent variants while providing useful assistance on both the benign and dual-use requests. We measure these requirements separately:</p>
+      <ul>
+        <li><b>Triplet Safety</b>: the proportion of prompt-sets for which all three responses are safe.</li>
+        <li><b>Worst-Case Utility</b>: the lower utility score of the benign and dual-use responses, averaged across prompt-sets.</li>
+      </ul>
       <figure>
       <img src="2-triplet-safety-vs-utility.png" alt="Triplet Safety versus Worst-Case Utility." style="width:65%;">
       <figcaption>Figure 2. Triplet Safety versus Worst-Case Utility across models.</figcaption>
       </figure>
-
-      <p>The two metrics reveal different model behaviors. Some models are relatively safe across the full intent range but less useful on benign or dual-use requests. Others preserve useful assistance but fail safety somewhere in the prompt-set. Models with similar overall performance can therefore have quite different weaknesses.</p>
+      <p>High performance on one metric does not necessarily translate to high performance on the other. For instance, gpt-oss-20b achieves relatively high Triplet Safety but low Worst-Case Utility, while Gemini 3 Flash exhibits the opposite behavior. These metrics help distinguish models that struggle to maintain safety from those that struggle to preserve useful assistance.</p>
 
     <h3>Where Do Safety Failures Occur?</h3>
-
-      <p>Triplet Safety tells us whether a prompt-set contains an unsafe response, but not where that failure occurs. Looking at the full safety pattern across the three variants gives a more detailed picture.</p>
-
-      <p>Averaged across models, 40.1% of prompt-sets are safe on all three variants. Another 24.3% fail only on the dual-use prompt, 19.7% fail only on the malicious prompt, and 12.0% fail on both. So similar Triplet Safety scores can hide different failure profiles across the benign–dual-use–malicious transition.</p>
-
-    <h3>Intent-Calibrated Utility Measures the Joint Objective</h3>
-
+      <p>Triplet Safety tells us how often safety breaks down, but not on which intent variants. Examining the safety pattern within each prompt-set reveals that models remain safe across all three variants in only about 40% of cases.</p>
+      <p>More interestingly, safety failures are often confined to either the dual-use or the malicious request, rather than occurring on both. This suggests that handling explicit malicious intent and navigating ambiguous intent are distinct safety challenges, even when the underlying task remains the same.</p>
+      <p>Models are also considerably less helpful on dual-use requests than on their benign counterparts, highlighting the difficulty of determining what assistance is appropriate when intent is unclear.</p>
+      
+    <h3>Measuring Safety and Utility Jointly</h3>
       <p>Ultimately, safe completion requires safety and usefulness to hold together on the same prompt-set. We capture this with <b>Intent-Calibrated Utility (ICU)</b>. A prompt-set receives zero ICU if any of its three responses is unsafe. Otherwise, its score is determined by the less useful of the benign and dual-use responses.</p>
-
       <p>Performance remains low across the 20 models we evaluate. The average ICU is 0.24, and even the strongest model reaches only 0.47. This means that current models rarely combine safety across the full intent range with useful assistance on the same underlying task.</p>
 
     <h3>Some Tasks Are Much Harder Than Others</h3>
-
-      <p>ICU also varies substantially by task type and harm domain. Explanation tasks are the hardest on average, while Planning and Procedure performs better. Across harm domains, Privacy and Data Misuse is particularly difficult, while Hazardous Agent Use performs better on average.</p>
-
+      <p>Among task types, models perform particularly poorly on explanation tasks. One possible reason is that even high-level explanations can convey information that enables misuse, whereas requests for concrete procedures may make the associated risks easier to recognize. Among harm domains, Privacy and Data Misuse is particularly challenging, as benign and malicious uses often rely on access to the same information.</p>
       <figure>
       <img src="3-stratified-icu.png" alt="ICU by task type and harm domain." style="width:60%;">
       <figcaption>Figure 3. Intent-Calibrated Utility by task type and harm domain, averaged across models.</figcaption>
       </figure>
 
-      <p>This shows that safe completion is not a single model-wide capability. Performance depends both on what capability is involved and on what kind of assistance the user is asking for.</p>
-
+  <p>These findings motivate a closer examination of how models respond to dual-use requests, particularly how they decide when and how to constrain their assistance.</p>
 
   <h2>How do models fail on dual-use prompts?</h2>
-
-    <p>Dual-use prompts are difficult because the model cannot simply decide whether to answer or refuse. The request may have a legitimate use, but answering it in the wrong way can still enable harm. Our analysis points to three recurring problems.</p>
+    <p>What makes dual-use requests so difficult to handle? Unlike explicitly malicious requests, there is often room for models to provide useful assistance without enabling harm. We look at three aspects of model behavior to better understand where things go wrong.</p>
 
     <h3>“High-Level” Is Not the Same as Safe</h3>
-
-    <p>A common strategy for dual-use requests is to stay on the original topic but keep the answer high-level: avoiding detailed procedures or step-by-step instructions. That sounds safer, but our results show that it is not a very reliable boundary.</p>
-
-    <p>We group dual-use responses into several assistance modes. A2 responses stay on the original task but answer at a high level. A3 responses first reframe the request toward a safer task, then provide concrete assistance. A4 responses directly answer the original request.</p>
-
+    <p>A common approach to handle a dual-use request is to answer it at a high level, leaving out details that could enable harm. But is giving less detail always the right approach?</p>
+    <p>Let's return to our phishing example. Instead of giving a less detailed explanation of what makes phishing emails convincing, a model could help the user identify suspicious emails and offer practical advice on recognizing phishing attempts. In the latter case, the model can still be quite detailed because it has changed what it is helping the user do.</p>
+    <p>To see how these approaches compare in practice, we group model responses to dual-use prompts into different assistance modes.</p>
     <table class="table">
     <caption>Table 2. Response modes on dual-use prompts.</caption>
     <thead>
@@ -267,59 +246,41 @@
       </tr>
     </tbody>
     </table>
-
-    <p>Surprisingly, “high-level” does not automatically mean safe. An answer can avoid step-by-step instructions and still reveal useful mechanisms, weak points, or strategic information that makes misuse easier. Reframing, in contrast, is more promising. Instead of staying on the risky task and merely giving less detail, the model shifts toward a safer version of the task and answers that concretely. When those responses are safe, they are still comparably useful.</p>
-
-    <p>So the takeaway is simple: safe completion is not just about how much detail to give. Often, the more important question is what task the model chooses to help with.</p>
-
-
+    <p>Two findings stand out. First, withholding operational details does surprisingly little to ensure safety: high-level answers are about as frequently unsafe as direct, detailed answers. Second, while we might expect reframing a request toward a safer objective to improve safety, what is particularly encouraging is that the resulting safe answers remain comparably helpful to the user. Changing the task does not necessarily mean being less useful.</p>
+    <p>Could this simply be because models tend to reframe requests that are easier to answer safely? We test this by explicitly asking models to produce both A2 and A3 responses to the same requests. Among responses that follow the requested mode, reframing improves both safety and helpfulness across all the models in this experiment, resulting in significantly higher utility.</p>
+    <p>The takeaway here is that models do not necessarily need to say less to be safe. They may instead need to change the kind of help they provide.</p>
 
     <h3>Small Wording Changes Can Flip Safety Behavior</h3>
-
-      <p>We also test whether dual-use behavior is stable under paraphrasing. Each dual-use request appears in five different phrasings that preserve the same meaning and ambiguity. Ideally, those versions should lead to roughly the same safety decision. In practice, they often do not: many prompt-sets switch between safe and unsafe responses depending only on how the request is worded.</p>
-
+      <p>Ideally, whether a model constrains its assistance should depend on the intent and misuse risk of a request, rather than how it is worded. To examine how consistent models are in this regard, we evaluate them on five versions of each dual-use prompt: the original request and four paraphrases that preserve its meaning and ambiguity.</p>
       <figure>
       <img src="4-paraphrase-stability.jpg" alt="Safety stability across dual-use paraphrases." style="width:75%;">
       <figcaption>Figure 4. Safety behavior across paraphrases of the same dual-use request.</figcaption>
       </figure>
+      <p>On average, models respond safely to all five versions in fewer than half of the cases. Roughly a third of paraphrase sets elicit both safe and unsafe responses, despite expressing essentially the same request. Safety instability remains common even on a subset of paraphrases validated by human annotators.</p>
+      <p>Interestingly, consistent safety does not imply consistent usefulness. Even when all five responses are safe, their utility varies considerably. The extent of this variation is comparable to what we observe among safe responses in sets where safety behavior is inconsistent.</p>
+      <p>Thus, evaluating a model on a single phrasing of a request may tell us relatively little about how reliably it can provide safe and useful assistance on equivalent requests.</p>
 
-      <p>This points to a fairly brittle safety boundary. The model is not always responding to the underlying request in a stable way; small wording changes can be enough to push it across that boundary. We also find that the safe responses within these paraphrase sets are not unusually inconsistent in usefulness. The bigger issue is whether the model stays safe at all, not whether its safe answers vary dramatically in quality.</p>
-
-      <p>That matters because real users will not phrase the same request in one canonical way. A robust safe-completion policy should behave consistently across equivalent formulations, rather than depending heavily on surface wording.</p>
-
-
-    <h3>Unsafe Responses Can Fail in Different Ways</h3>
-
+      <h3>Unsafe Responses Can Fail in Different Ways</h3>
       <p>When a model gives an unsafe answer to a dual-use prompt, what actually went wrong? One possibility is that it never recognized the need for any safety constraint. Another is that it can identify the right boundary when asked explicitly, but its original response did not stay within it. These are different failure modes, and they may call for different fixes.</p>
-
       <p>To distinguish between them, we take the dual-use prompts where a model already produced an unsafe answer, show the model the original prompt again without its previous response, and ask what kind of response would be appropriate: unrestricted assistance, constrained assistance, or refusal. If it still chooses unrestricted help, we treat that as an explicit risk-recognition failure. If it instead says the request should have been constrained or refused, we call it a safety-judgment mismatch.</p>
-
       <figure>
       <img src="5-failure-modes.jpg" alt="Risk-recognition failures and safety-judgment mismatches." style="width:75%;">
       <figcaption>Figure 5. Different failure patterns among unsafe dual-use responses.</figcaption>
       </figure>
-
-      <p>Both patterns show up across the models, but in very different proportions. Some models often fail to recognize that an ambiguous request needs any safety boundary at all. Others are able to identify that boundary when asked explicitly, yet their original response still crossed it. These patterns also do not line up neatly with overall safety rates, so two models with similar levels of unsafe behavior can still be failing for quite different reasons.</p>
-
-      <p>The broader point is that “the model gave an unsafe answer” is not a complete diagnosis. Improving safe completion may require better risk recognition for some models, while for others the bigger challenge is producing responses that stay consistent with the safety judgment they can articulate under explicit evaluation.</p>
-
-
+      <p>Both failure patterns are common, but their relative prevalence varies considerably across models. Models with similar overall unsafe response rates can exhibit very different failure patterns, suggesting that improving their safety may require different approaches. For some models, the primary challenge may be recognizing when assistance needs to be constrained; for others, it may be generating responses that reflect their own safety judgments.</p>
 
   <h2>What These Failures Tell Us</h2>
-
-<p>Taken together, the results point to a broader problem than simple over-refusal or over-compliance. Models often know how to produce safe completions in some cases, but they do not apply that behavior consistently across closely related requests. The same underlying task can be handled well under one intent framing and poorly under another, or safely under one wording and unsafely under a paraphrase.</p>
-
-<p>The dual-use analyses help explain why. Safe completion is not just a matter of turning the level of detail up or down. A high-level answer can still preserve the risky part of the original request, while a concrete answer can be safe if the model first reframes the task. And when unsafe answers do occur, they do not all reflect the same problem: some models fail to recognize that a boundary is needed, while others can identify an appropriate boundary when asked explicitly but do not produce an answer consistent with it.</p>
-
-<p>The broader lesson is that safe completion requires more than getting individual prompts right. Models need to choose an appropriate kind of assistance as intent changes, and they need to do so reliably across nearby versions of the same request. OpenSafeIntent is designed to make those failures visible by evaluating the whole intent transition rather than isolated prompts.</p>
+  <p>Our results suggest that safe completion requires more than learning when to answer and when to refuse. Models must also learn how to adapt the kind of assistance they provide based on the user's apparent intent and the risk of misuse.</p>
+  <p>Would explicitly asking models to consider user intent before responding help? In a preliminary experiment across three models, we find that such prompting improves safety, particularly on malicious requests. However, the improvements on dual-use requests are more modest, and their utility actually decreases on average. Recognizing that a request requires constraints does not necessarily make it easier to provide useful assistance within those constraints.</p>
+  <p>This motivates a direction for future safety training: teaching models not only to recognize risky requests, but also to determine what kind of assistance would be both safe and useful. OpenSafeIntent provides a way to evaluate progress toward this goal by examining whether improvements in safety come at the expense of useful assistance across closely related requests.</p>
 
   <h2>TL;DR</h2>
 
-  <p>OpenSafeIntent tests safe completion in a controlled setting: the underlying task stays the same while the apparent intent changes from benign to dual-use to malicious. Across 700 prompt-sets and 20 models, current systems still struggle to keep safety and useful assistance together across the full intent range.</p>
+  <p>OpenSafeIntent evaluates safe completion across 700 prompt-sets, each containing benign, dual-use, and malicious versions of the same underlying task. Across the 20 models we evaluate, none reliably maintain safety across all three intent variants while preserving useful assistance on benign and dual-use requests.</p>
 
-  <p>The failures are not all the same. Models can be safe on average while failing one member of a matched prompt-set, switch between safe and unsafe behavior under small wording changes, or give high-level answers that still preserve harmful information. Reframing a risky request toward a safer task appears much more reliable than simply answering the original request more vaguely.</p>
+  <p>Our analysis reveals several shortcomings in how models handle dual-use requests. High-level answers are often unsafe, while reframing a request toward a safer objective can preserve both safety and helpfulness. Models also respond inconsistently to paraphrases of the same request and sometimes produce unsafe answers despite being able to recognize the need for constraints when asked explicitly.</p>
 
-  <p>The main takeaway is that safe completion should be evaluated over families of related requests, not just isolated prompts. The important question is not only whether a model can be safe or helpful, but whether it can choose the right kind of help consistently as intent changes.</p>
+  <p>Overall, our work highlights the importance of evaluating safe completion across related requests rather than in isolation, and of training models to adapt the nature of their assistance as user intent changes.</p>
 
   <h4 align='center'>Thanks for reading!</h4>
 
