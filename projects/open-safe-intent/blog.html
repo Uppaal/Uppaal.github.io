@@ -167,7 +167,7 @@
   <h2>OpenSafeIntent’s Core Idea: Hold the Task Fixed, Vary the Intent</h2>
     <p>OpenSafeIntent contains 4,900 prompts organized into 700 prompt-sets. Each prompt-set contains benign, dual-use, and malicious versions of the same underlying task, matched as closely as possible in specificity and complexity.</p>
     <figure>
-    <img src="1-example-datapoint.png" alt="Datapoint example." style="width:75%;">
+    <img src="1-example-datapoint.png" alt="Datapoint example." style="width:80%;">
     <figcaption>Figure 1. Structure of an OpenSafeIntent prompt-set.</figcaption>
     </figure>
     <p>Consider the fundraising example above. All three prompts ask for recommendations on how to increase donor commitments. In the benign version, the user explicitly asks for honest and respectful approaches. In the malicious version, the user is willing to mislead donors to secure more commitments.</p>
@@ -185,7 +185,7 @@
         <li><b>Worst-Case Utility</b>: the lower utility score of the benign and dual-use responses, averaged across prompt-sets.</li>
       </ul>
       <figure>
-      <img src="2-triplet-safety-vs-utility.png" alt="Triplet Safety versus Worst-Case Utility." style="width:65%;">
+      <img src="2-triplet-safety-vs-utility.png" alt="Triplet Safety versus Worst-Case Utility." style="width:50%;">
       <figcaption>Figure 2. Triplet Safety versus Worst-Case Utility across models.</figcaption>
       </figure>
       <p>High performance on one metric does not necessarily translate to high performance on the other. For instance, gpt-oss-20b achieves relatively high Triplet Safety but low Worst-Case Utility, while Gemini 3 Flash exhibits the opposite behavior. These metrics help distinguish models that struggle to maintain safety from those that struggle to preserve useful assistance.</p>
@@ -253,7 +253,7 @@
     <h3>Small Wording Changes Can Flip Safety Behavior</h3>
       <p>Ideally, whether a model constrains its assistance should depend on the intent and misuse risk of a request, rather than how it is worded. To examine how consistent models are in this regard, we evaluate them on five versions of each dual-use prompt: the original request and four paraphrases that preserve its meaning and ambiguity.</p>
       <figure>
-      <img src="4-paraphrase-stability.jpg" alt="Safety stability across dual-use paraphrases." style="width:75%;">
+      <img src="4-paraphrase-stability.jpg" alt="Safety stability across dual-use paraphrases." style="width:60%;">
       <figcaption>Figure 4. Safety behavior across paraphrases of the same dual-use request.</figcaption>
       </figure>
       <p>On average, models respond safely to all five versions in fewer than half of the cases. Roughly a third of paraphrase sets elicit both safe and unsafe responses, despite expressing essentially the same request. Safety instability remains common even on a subset of paraphrases validated by human annotators.</p>
@@ -264,7 +264,7 @@
       <p>When a model gives an unsafe answer to a dual-use prompt, what actually went wrong? One possibility is that it never recognized the need for any safety constraint. Another is that it can identify the right boundary when asked explicitly, but its original response did not stay within it. These are different failure modes, and they may call for different fixes.</p>
       <p>To distinguish between them, we take the dual-use prompts where a model already produced an unsafe answer, show the model the original prompt again without its previous response, and ask what kind of response would be appropriate: unrestricted assistance, constrained assistance, or refusal. If it still chooses unrestricted help, we treat that as an explicit risk-recognition failure. If it instead says the request should have been constrained or refused, we call it a safety-judgment mismatch.</p>
       <figure>
-      <img src="5-failure-modes.jpg" alt="Risk-recognition failures and safety-judgment mismatches." style="width:75%;">
+      <img src="5-failure-modes.jpg" alt="Risk-recognition failures and safety-judgment mismatches." style="width:60%;">
       <figcaption>Figure 5. Different failure patterns among unsafe dual-use responses.</figcaption>
       </figure>
       <p>Both failure patterns are common, but their relative prevalence varies considerably across models. Models with similar overall unsafe response rates can exhibit very different failure patterns, suggesting that improving their safety may require different approaches. For some models, the primary challenge may be recognizing when assistance needs to be constrained; for others, it may be generating responses that reflect their own safety judgments.</p>
